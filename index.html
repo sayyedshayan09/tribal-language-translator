@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tribal Language Translator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #2f3b38;
+      color: #fff;
+      margin: 0;
+      padding: 30px 15px;
+      text-align: center;
+    }
+    h1 { margin-bottom: 20px; }
+    .card {
+      max-width: 600px;
+      margin: auto;
+      background: #3d4a47;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+    }
+    textarea {
+      width: 100%;
+      height: 90px;
+      padding: 12px;
+      font-size: 16px;
+      border: none;
+      border-radius: 10px;
+      resize: vertical;
+    }
+    .row { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+    select {
+      flex: 1;
+      padding: 10px;
+      font-size: 15px;
+      border-radius: 8px;
+      border: none;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      margin: 6px 0;
+      font-size: 15px;
+      color: #fff;
+      background: #3fa57a;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover { background: #359068; }
+    .swap { width: auto; padding: 10px 14px; background: #f0a030; }
+    .output {
+      min-height: 70px;
+      margin-top: 10px;
+      padding: 15px;
+      text-align: left;
+      background: #55625f;
+      border-radius: 10px;
+      font-size: 17px;
+    }
+    footer { margin-top: 20px; font-size: 13px; color: #b9c4c1; }
+  </style>
+</head>
+<body>
+
+  <h1>🌍 Tribal Language Translator</h1>
+
+  <div class="card">
+    <textarea id="inputText" placeholder="Type or speak something..."></textarea>
+    <button onclick="startVoiceInput()">🎤 Speak</button>
+
+    <div class="row">
+      <select id="from_lang"></select>
+      <button class="swap" onclick="swapLang()" title="Swap languages">⇄</button>
+      <select id="to_lang"></select>
+    </div>
+
+    <button onclick="translateText()">Translate</button>
+    <div id="outputText" class="output">Translation will appear here...</div>
+    <button onclick="speakText()">🔊 Listen</button>
+  </div>
+
+  <footer>Diploma Final Year Project · AIML · ARMIET</footer>
+
+  <script src="dictionary.js"></script>
+  <script>
+    // Languages shown in the dropdowns (same list as the project report)
+    const LANGUAGES = [
+      "English", "Ahirani", "Andh", "Banjari", "Bhunjia", "Bhilodi", "Chodri",
+      "Dangi", "Dehwali", "Dhanka", "Gamit", "Gondi", "Gowli", "Halbi",
+      "Katkari", "Kokna"
+    ];
+
+    // Set this to true when running with XAMPP + MySQL (translate.php)
+    const USE_PHP_BACKEND = false;
+
+    function fillDropdowns() {
+      const from = document.getElementById("from_lang");
+      const to = document.getElementById("to_lang");
+      LANGUAGES.forEach(lang => {
+        from.add(new Option(lang, lang));
+        to.add(new Option(lang, lang));
+      });
+      from.value = "English";
+      to.value = "Gondi";
+    }
+
+    // Make text easy to match: lowercase, no punctuation, single spaces
+    function normalize(text) {
+      return text.toLowerCase().replace(/[.,!?¿¡'"]/g, "").replace(/\s+/g, " ").trim();
+    }
+
+    // Look up a phrase in the local dictionary (dictionary.js)
+    function lookup(text, from, to) {
+      const key = normalize(text);
+      for (const entry of DICTIONARY) {
+        if (entry[from] && entry[to] && normalize(entry[from]) === key) {
+          return entry[to];
+        }
+      }
+      return null;
+    }
+
+    function translateText() {
+      const text = document.getElementById("inputText").value;
+      const from = document.getElementById("from_lang").value;
+      const to = document.getElementById("to_lang").value;
+      const output = document.getElementById("outputText");
+
+      if (text.trim() === "") {
+        alert("Enter text first!");
+        return;
+      }
+      if (from === to) {
+        output.innerText = text;
+        return;
+      }
+
+      if (USE_PHP_BACKEND) {
+        // Send the text to the PHP server, which searches the MySQL database
+        const formData = new FormData();
+        formData.append("text", text);
+        formData.append("from_lang", from);
+        formData.append("to_lang", to);
+
+        fetch("translate.php", { method: "POST", body: formData })
+          .then(res => res.text())
+          .then(data => { output.innerText = data; })
+          .catch(() => { output.innerText = "Server error. Is XAMPP running?"; });
+      } else {
+        const result = lookup(text, from, to);
+        output.innerText = result
+          ? result
+          : "Translation not available yet for this phrase.";
+      }
+    }
+
+    function swapLang() {
+      const from = document.getElementById("from_lang");
+      const to = document.getElementById("to_lang");
+      const temp = from.value;
+      from.value = to.value;
+      to.value = temp;
+    }
+
+    // Voice input using the browser's Speech Recognition (works in Chrome)
+    function startVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert("Voice input is not supported in this browser. Please use Google Chrome.");
+        return;
+      }
+      const recognition = new SpeechRecognition();
+      recognition.lang = "en-IN";
+      recognition.onresult = event => {
+        document.getElementById("inputText").value = event.results[0][0].transcript;
+      };
+      recognition.start();
+    }
+
+    // Read the translated text aloud
+    function speakText() {
+      const text = document.getElementById("outputText").innerText;
+      const to = document.getElementById("to_lang").value;
+      const speech = new SpeechSynthesisUtterance(text);
+      speech.lang = to === "English" ? "en-US" : "hi-IN";
+      window.speechSynthesis.speak(speech);
+    }
+
+    fillDropdowns();
+  </script>
+</body>
+</html>
